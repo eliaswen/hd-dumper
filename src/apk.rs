@@ -1,14 +1,14 @@
 //! Read-only access to the zip directory of an APK.
 //!
-//! Nothing is unpacked to disk: entries are decompressed in memory only when
-//! they are needed, and every entry that contributes to the output is hashed so
-//! the generated tree can be traced back to the exact APK that produced it.
+//! Entries are decompressed in memory only when
+//! they are needed. Inputs used to derive runtime tables are hashed so the
+//! generated resource tree can be traced back to the exact APK that produced it.
 
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
@@ -54,6 +54,50 @@ impl Archive {
             .filter(|name| name.starts_with(prefix) && !name.ends_with('/'))
             .cloned()
             .collect()
+    }
+
+    /// Copy the original assets tree without the APK's assets/ prefix. The
+    /// fingerprint must remain byte-identical to the one packaged in the APK.
+    pub fn extract_assets(&mut self, directory: &Path) -> Result<usize> {
+        let entries = self.under("assets/");
+        ensure!(
+            entries.iter().any(|name| name == "assets/fingerprint.json"),
+            "APK has no assets/fingerprint.json"
+        );
+        // Validate every entry before writing anything from the archive.
+        for entry in &entries {
+            let name = entry.strip_prefix("assets/").unwrap();
+            ensure!(
+                name.split('/').all(|part| !part.is_empty()
+                    && part != "." && part != ".."
+                    && !part.contains(['\\', ':', '\0'])),
+                "unsafe APK asset path: {entry}"
+            );
+        }
+        std::fs::create_dir_all(directory)
+            .with_context(|| format!("creating {}", directory.display()))?;
+        for entry in &entries {
+            let name = entry.strip_prefix("assets/").unwrap();
+            let mut path = directory.to_path_buf();
+            for component in name.split('/') {
+                path.push(component);
+                if let Ok(metadata) = std::fs::symlink_metadata(&path) {
+                    ensure!(
+                        !metadata.file_type().is_symlink(),
+                        "refusing to overwrite asset symlink {}",
+                        path.display()
+                    );
+                }
+            }
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("creating {}", parent.display()))?;
+            }
+            let bytes = self.read(entry)?;
+            std::fs::write(&path, bytes)
+                .with_context(|| format!("writing {}", path.display()))?;
+        }
+        Ok(entries.len())
     }
 
     pub fn read(&mut self, name: &str) -> Result<Vec<u8>> {

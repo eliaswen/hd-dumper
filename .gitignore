@@ -4,3 +4,5 @@
 *.keystore
 *.so
 /resources
+
+/client-assets

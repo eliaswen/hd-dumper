@@ -56,6 +56,7 @@ hd-dumper --apk hayday.apk --out resources
 | --- | --- |
 | `--apk` | Input Hay Day APK (1.43.150 build 1598, x86 or arm64-v8a). |
 | `-o, --out` | Output directory, the server's `resources_dir` (default `resources`). |
+| `--client-assets [DIR]` | Also extract the original APK assets for hd-server content updates (default directory when the flag is supplied: `client-assets`). |
 | `--spec` | Client facts the APK's data tables do not contain (default: the bundled `client-spec.toml`; see below). |
 | `--no-spec` | Use no spec: skip the two outputs that need it. |
 | `--shipped` | Directory holding the two protocol tables that ship with the tool (default: the bundled `shipped/`). |
@@ -74,6 +75,31 @@ Then run the server against it:
 ```sh
 hd-server --resources-dir resources --config config.toml
 ```
+
+### Client content updates
+
+To generate both the runtime resource tables and the original client asset
+directory, run:
+
+```sh
+hd-dumper --apk hayday.apk --out resources --client-assets
+```
+
+This extracts the APK's `assets/` tree into `client-assets/`, including the
+original `fingerprint.json`, with the original relative paths and file bytes.
+Use `--client-assets /path/to/client-assets` to choose another directory.
+Files listed in the fingerprint but absent from the APK cannot be extracted.
+
+Point hd-server at the resulting directory in its configuration:
+
+```toml
+[updates]
+assets_dir = "client-assets"
+disable_visitors = true
+```
+
+Library callers can set `options.client_assets = Some("client-assets".into())`.
+The original assets are only exported when the option is supplied.
 
 ## What it writes
 

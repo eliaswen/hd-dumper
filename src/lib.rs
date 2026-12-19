@@ -14,7 +14,8 @@
 //! - `native`: the client's data-type registry, scanned out of `libg.so`.
 //! - `spec`: the client facts an APK's data tables do not contain.
 //!
-//! Nothing is read from the network and nothing is unpacked to disk. Two files
+//! Nothing is read from the network. Original assets are unpacked only when
+//! explicitly requested for client content updates. Two files
 //! the server needs describe the wire protocol rather than the data, so they
 //! ship with this tool; everything else is derived from the APK the caller
 //! supplies, and `sources.json` records what came from where.
@@ -55,6 +56,8 @@ pub struct Options {
     pub apk: PathBuf,
     /// Output resource directory, the server's `resources_dir`.
     pub out: PathBuf,
+    /// Optional directory for the original APK assets and fingerprint.json.
+    pub client_assets: Option<PathBuf>,
     /// The client spec (`client-spec.toml`).
     pub spec: Source,
     /// The directory of the two shipped command tables.
@@ -71,6 +74,7 @@ impl Options {
         Self {
             apk: apk.into(),
             out: out.into(),
+            client_assets: None,
             spec: Source::Default,
             shipped: Source::Default,
             type_map: None,
@@ -101,6 +105,8 @@ pub struct Summary {
     pub libraries: Vec<(String, String)>,
     pub stats: Vec<String>,
     pub files: Vec<Written>,
+    /// Number of original APK assets extracted, if requested.
+    pub client_assets: Option<usize>,
     /// Files that could not be produced, with the reason.
     pub skipped: Vec<(String, String)>,
 }
@@ -190,6 +196,16 @@ pub fn dump(options: &Options, progress: &mut dyn Progress) -> Result<Summary> {
             .with_context(|| format!("writing {}", path.display()))?;
     }
 
+    let client_assets = options.client_assets.as_ref()
+        .map(|directory| {
+            progress.message(&format!(
+                "Extracting original client assets to {} ...",
+                directory.display()
+            ));
+            apk.extract_assets(directory)
+        })
+        .transpose()?;
+
     Ok(Summary {
         apk_sha256: apk.sha256().to_string(),
         spec: match &spec {
@@ -225,6 +241,7 @@ pub fn dump(options: &Options, progress: &mut dyn Progress) -> Result<Summary> {
             })
             .collect(),
         skipped: plan.skipped.clone(),
+        client_assets,
     })
 }
 

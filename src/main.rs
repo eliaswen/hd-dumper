@@ -22,6 +22,11 @@ struct Args {
     #[arg(long, short = 'o', default_value = "resources")]
     out: PathBuf,
 
+    /// Also extract original APK assets for hd-server content updates.
+    /// Omit DIR to write to client-assets.
+    #[arg(long, num_args = 0..=1, default_missing_value = "client-assets", value_name = "DIR")]
+    client_assets: Option<PathBuf>,
+
     /// Client facts the APK's data tables do not contain: the order generator's
     /// table walk, the avatar's bitset types, and UnlockLevel cells the CSVs
     /// leave empty. Default: an installed `client-spec.toml` if there is one,
@@ -54,6 +59,7 @@ fn main() -> Result<()> {
     let options = Options {
         apk: args.apk.clone(),
         out: args.out.clone(),
+        client_assets: args.client_assets.clone(),
         spec: match (args.spec, args.no_spec) {
             (_, true) => Source::Skip,
             (Some(path), false) => Source::Path(path),
@@ -86,6 +92,10 @@ fn main() -> Result<()> {
     println!("\nWrote {} files to {}:", summary.files.len(), args.out.display());
     for file in &summary.files {
         println!("  {:<24} {:>9} bytes  {}", file.path, file.bytes, file.note);
+    }
+
+    if let Some((path, count)) = args.client_assets.as_ref().zip(summary.client_assets) {
+        println!("\nExtracted {count} original client assets to {}", path.display());
     }
 
     if !summary.skipped.is_empty() {

@@ -45,6 +45,7 @@ fn builtin_copies_match_the_repository_files() {
     let summary = hd_dumper::dump(&options, &mut progress).unwrap();
     assert!(summary.skipped.is_empty(), "{:?}", summary.skipped);
     assert_eq!(summary.files.len(), 14);
+    assert_eq!(summary.client_assets, None);
     assert_eq!(
         summary.shipped.as_deref().unwrap(),
         ["command-schema.json", "command-evidence.json"]
@@ -60,7 +61,24 @@ fn builtin_copies_match_the_repository_files() {
     options.out = from_disk.clone();
     options.spec = Source::Path(root.join("client-spec.toml"));
     options.shipped = Source::Path(root.join("shipped"));
-    hd_dumper::dump(&options, &mut hd_dumper::progress::Silent).unwrap();
+    let assets = scratch("assets");
+    options.client_assets = Some(assets.clone());
+    let extracted = hd_dumper::dump(&options, &mut hd_dumper::progress::Silent).unwrap();
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(&apk).unwrap()).unwrap();
+    let mut count = 0;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        let name = entry.name().unwrap().into_owned();
+        if let Some(name) = name.strip_prefix("assets/").filter(|name| !name.ends_with('/')) {
+            let mut original = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut original).unwrap();
+            assert_eq!(std::fs::read(assets.join(name)).unwrap(), original, "{name}");
+            count += 1;
+        }
+    }
+    assert_eq!(extracted.client_assets, Some(count));
+    assert!(assets.join("fingerprint.json").is_file());
+    options.client_assets = None;
 
     // Identical trees, apart from the spec's name in sources.json.
     for file in &summary.files {
@@ -94,7 +112,7 @@ fn builtin_copies_match_the_repository_files() {
     let names: Vec<&str> = partial.skipped.iter().map(|(p, _)| p.as_str()).collect();
     assert_eq!(names, ["order-resources.json", "starter/layout.json"]);
 
-    for dir in [builtin, from_disk, skipped] {
+    for dir in [builtin, from_disk, skipped, assets] {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
