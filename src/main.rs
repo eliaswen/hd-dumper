@@ -14,7 +14,7 @@ use hd_dumper::{Options, Source};
     about = "Extract the runtime resource tables hd-server needs from a Hay Day APK"
 )]
 struct Args {
-    /// Input APK path (Hay Day 1.43.150 build 1598, x86 or arm64-v8a).
+    /// Input APK path (Hay Day 1.43.150 build 1598, x86, arm64-v8a or armeabi-v7a).
     #[arg(long)]
     apk: PathBuf,
 
@@ -45,7 +45,7 @@ struct Args {
     shipped: Option<PathBuf>,
 
     /// Data-type registry as JSON (`{"16": "animal_feed", ...}`), for APKs with
-    /// no x86 or arm64-v8a `libg.so` to scan. The numbers are ABI-independent.
+    /// no x86, arm64-v8a or armeabi-v7a `libg.so` to scan. The numbers are ABI-independent.
     #[arg(long)]
     type_map: Option<PathBuf>,
 

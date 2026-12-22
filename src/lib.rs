@@ -52,7 +52,7 @@ pub enum Source {
 /// What [`dump`] reads and where it writes.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// Input APK (Hay Day 1.43.150 build 1598, x86 or arm64-v8a).
+    /// Input APK (Hay Day 1.43.150 build 1598, x86, arm64-v8a or armeabi-v7a).
     pub apk: PathBuf,
     /// Output resource directory, the server's `resources_dir`.
     pub out: PathBuf,
@@ -136,8 +136,8 @@ pub fn dump(options: &Options, progress: &mut dyn Progress) -> Result<Summary> {
     let mut apk = apk::Archive::open(&options.apk)?;
     let inputs = data::Inputs::read(&mut apk, progress)?;
 
-    // The registry is scanned from the x86 library, or the arm64-v8a one when
-    // there is no x86 build; an APK that ships neither needs a type map.
+    // The registry is scanned from the first of [`SCANNED_ABIS`] the APK has; an
+    // APK with none of them needs a type map.
     progress.message(&format!(
         "Parsed {} CSVs ({} data tables) and {} JSON documents",
         inputs.csvs.len(),
@@ -279,10 +279,10 @@ fn installed(name: &str) -> Option<PathBuf> {
 }
 
 /// The ABIs the registry scan reads, in the order it prefers them.
-const SCANNED_ABIS: [&str; 2] = ["x86", "arm64-v8a"];
+const SCANNED_ABIS: [&str; 3] = ["x86", "arm64-v8a", "armeabi-v7a"];
 
 /// The `libg.so` to scan for the registry, with its zip entry: the x86 build
-/// when the APK has one, otherwise the arm64-v8a build.
+/// when the APK has one, otherwise the arm64-v8a or armeabi-v7a build.
 fn scannable_library(
     archive: &mut apk::Archive,
     inputs: &data::Inputs,
@@ -317,7 +317,7 @@ mod tests {
         let spec = spec::Spec::load(std::path::Path::new("client-spec.toml")).ok();
         let (entry, libg) = scannable_library(&mut archive, &inputs)
             .unwrap()
-            .expect("the APK has no x86 or arm64-v8a libg.so");
+            .expect("the APK has no x86, arm64-v8a or armeabi-v7a libg.so");
         let types = Some(native::TypeMap::scan(&libg).unwrap());
         let count = types.as_ref().unwrap().tables.len();
         if entry == "lib/x86/libg.so" {

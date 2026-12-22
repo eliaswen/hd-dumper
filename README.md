@@ -14,7 +14,7 @@ content. See the [legal notice](LEGAL.md).
 ## Install
 
 Each [release](https://github.com/eliaswen/hd-dumper/releases) has archives for
-Linux, macOS, Windows and Android (arm64 and x86_64, for Termux or `adb shell`). On Linux you can install from the signed apt or dnf
+Linux, macOS, Windows and Android (arm64, ARMv7 and x86_64, for Termux or `adb shell`). On Linux you can install from the signed apt or dnf
 repository instead; [eliaswen.github.io/hd-dumper](https://eliaswen.github.io/hd-dumper/)
 has the setup commands.
 
@@ -27,7 +27,7 @@ cargo build --release
 For Android, build with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk):
 
 ```sh
-cargo ndk -t arm64-v8a -P 24 build --release
+cargo ndk -t arm64-v8a -P 24 build --release  # or armeabi-v7a, x86_64
 ```
 
 ## Library
@@ -54,13 +54,13 @@ hd-dumper --apk hayday.apk --out resources
 
 | Option | Meaning |
 | --- | --- |
-| `--apk` | Input Hay Day APK (1.43.150 build 1598, x86 or arm64-v8a). |
+| `--apk` | Input Hay Day APK (1.43.150 build 1598, x86, arm64-v8a or armeabi-v7a). |
 | `-o, --out` | Output directory, the server's `resources_dir` (default `resources`). |
 | `--client-assets [DIR]` | Also extract the original APK assets for hd-server content updates (default directory when the flag is supplied: `client-assets`). |
 | `--spec` | Client facts the APK's data tables do not contain (default: the bundled `client-spec.toml`; see below). |
 | `--no-spec` | Use no spec: skip the two outputs that need it. |
 | `--shipped` | Directory holding the two protocol tables that ship with the tool (default: the bundled `shipped/`). |
-| `--type-map` | Data-type registry as JSON, for an APK with no x86 or arm64-v8a `libg.so` to scan. |
+| `--type-map` | Data-type registry as JSON, for an APK with no x86, arm64-v8a or armeabi-v7a `libg.so` to scan. |
 | `--require-complete` | Exit non-zero when anything could not be produced. |
 
 The bundled files are compiled into the program, so it runs with nothing
@@ -141,8 +141,8 @@ decrypts the names those calls reference. It is a scan, not a decompilation: no
 game logic is interpreted, and the result is rejected unless the binder was
 found, the names decrypt to data-table paths, and the counts add up.
 
-It reads the x86 library when the APK has one and the arm64-v8a library
-otherwise:
+It reads the x86 library when the APK has one, otherwise the arm64-v8a
+library, otherwise the armeabi-v7a one:
 
 - **x86** starts from build-1598 addresses (the binder, the initialiser and the
   key) and checks each by shape. For build 1598 it recovers 225 tables.
@@ -155,8 +155,11 @@ otherwise:
   x86 scan. The extra one is probably type 1 (`languages`): its name slot is
   loaded about 450 instructions before its binder call, further back than the
   x86 scan's window reaches.
+- **armeabi-v7a** matches calls the same way as arm64-v8a, reading the
+  arguments out of the Thumb-2 code. On the library tested it recovers the
+  same 225 tables as the x86 scan.
 
-The numbers are ABI-independent, so an APK with neither library can reuse a map
+The numbers are ABI-independent, so an APK with none of these libraries can reuse a map
 produced from another (`--type-map`).
 
 ### What the spec holds
@@ -210,10 +213,11 @@ With `HD_APK` set, `tests/dump.rs` also runs the library end to end and checks
 that the built-in spec and tables produce the same tree as the files in this
 repository.
 
-The arm64 scan can also be checked against a bare library pulled from a device:
+The ARM scans can also be checked against bare libraries pulled from a device:
 
 ```sh
-HD_LIBG_ARM64=/path/to/arm64/libg.so cargo test -- --ignored scans_a_real_library
+HD_LIBG_ARM64=/path/to/arm64/libg.so cargo test aarch64 -- --ignored scans_a_real_library
+HD_LIBG_ARMV7=/path/to/armv7/libg.so cargo test armv7 -- --ignored scans_a_real_library
 ```
 
 `tools/compare-trees.py <generated> <reference>` checks one tree against another:
