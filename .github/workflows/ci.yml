@@ -235,7 +235,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Verify all six archives and four packages
+      - name: Verify all seven archives and four packages
         shell: bash
         run: |
           set -euo pipefail
@@ -243,11 +243,11 @@ jobs:
           files=(dist/*)
           debs=(dist/*.deb)
           rpms=(dist/*.rpm)
-          [[ ${#files[@]} -eq 10 && ${#debs[@]} -eq 2 && ${#rpms[@]} -eq 2 ]]
+          [[ ${#files[@]} -eq 11 && ${#debs[@]} -eq 2 && ${#rpms[@]} -eq 2 ]]
           for file in "${files[@]}"; do
             [[ -f "$file" && -s "$file" ]]
           done
-          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin aarch64-linux-android x86_64-linux-android; do
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin aarch64-linux-android armv7-linux-androideabi x86_64-linux-android; do
             tar -tzf "dist/${PACKAGE}-dev-${target}.tar.gz" >/dev/null
           done
           unzip -tq "dist/${PACKAGE}-dev-x86_64-pc-windows-msvc.zip"
