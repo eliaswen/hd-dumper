@@ -54,6 +54,10 @@ impl Plan {
             Ok(file) => files.push(file),
             Err(reason) => skipped.push(("home-greg.json".to_string(), format!("{reason:#}"))),
         }
+        match fishing(inputs) {
+            Ok(file) => files.push(file),
+            Err(reason) => skipped.push((FISHING.to_string(), format!("{reason:#}"))),
+        }
         let (tables, table_stats) = replay_tables(inputs)?;
         files.push(tables);
         stats.extend(table_stats);
@@ -192,6 +196,29 @@ fn greg_home(inputs: &Inputs) -> Result<File> {
         path: "home-greg.json".into(),
         bytes: json_lines(&json!({"a": {}, "b": {}, "c": farm}))?,
         note: format!("Greg's farm: assets/data/{SOURCE} as blob c"),
+    })
+}
+
+const FISHING: &str = "fishing_0.csv";
+
+/// `fishing_0.csv`: the fishing area's layout, copied unchanged. The server
+/// walks its sections for the positions of the fishing spots and buildings.
+fn fishing(inputs: &Inputs) -> Result<File> {
+    let csv = inputs
+        .csv("fishing_0")
+        .with_context(|| format!("APK has no assets/data/{FISHING}"))?;
+    for marker in ["Objects", "SpecialObjects"] {
+        ensure!(
+            csv.records
+                .iter()
+                .any(|record| record.first().is_some_and(|cell| cell == marker)),
+            "{FISHING} carries no '{marker}' section; refusing to guess at this build"
+        );
+    }
+    Ok(File {
+        path: FISHING.into(),
+        bytes: csv.raw.clone(),
+        note: format!("{} records, unchanged", csv.records.len()),
     })
 }
 

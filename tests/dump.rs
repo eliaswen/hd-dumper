@@ -44,7 +44,7 @@ fn builtin_copies_match_the_repository_files() {
     options.require_complete = true;
     let summary = hd_dumper::dump(&options, &mut progress).unwrap();
     assert!(summary.skipped.is_empty(), "{:?}", summary.skipped);
-    assert_eq!(summary.files.len(), 14);
+    assert_eq!(summary.files.len(), 15);
     assert_eq!(summary.client_assets, None);
     assert_eq!(
         summary.shipped.as_deref().unwrap(),
@@ -78,6 +78,10 @@ fn builtin_copies_match_the_repository_files() {
     }
     assert_eq!(extracted.client_assets, Some(count));
     assert!(assets.join("fingerprint.json").is_file());
+    assert_eq!(
+        std::fs::read(from_disk.join("fishing_0.csv")).unwrap(),
+        std::fs::read(assets.join("data/fishing_0.csv")).unwrap()
+    );
     options.client_assets = None;
 
     // Identical trees, apart from the spec's name in sources.json.

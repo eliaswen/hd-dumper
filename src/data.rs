@@ -27,6 +27,8 @@ pub struct Csv {
     /// File name without `.csv`: the name the server uses to look a table up.
     pub stem: String,
     pub records: Vec<Record>,
+    /// The file as it is in the APK, for outputs that copy it.
+    pub raw: Vec<u8>,
 }
 
 impl Csv {
@@ -109,6 +111,7 @@ impl Inputs {
                     Csv {
                         stem: stem.to_string(),
                         records,
+                        raw: bytes.clone(),
                     },
                 );
             } else if entry.ends_with(".json") {
@@ -329,6 +332,7 @@ mod tests {
                 vec!["TileMap".into(), String::new()],
                 vec![String::new(), "t".into(), "e".into()],
             ],
+            raw: Vec::new(),
         };
         let table = Csv {
             stem: "fields".into(),
@@ -336,6 +340,7 @@ mod tests {
                 vec!["Name".into(), "Value".into()],
                 vec!["String".into(), "int".into()],
             ],
+            raw: Vec::new(),
         };
         let mut csvs = BTreeMap::new();
         csvs.insert("level_0".to_string(), document);
@@ -348,6 +353,7 @@ mod tests {
                     vec!["Name".into(), "Value".into()],
                     vec!["String".into(), "int".into()],
                 ],
+                raw: Vec::new(),
             },
         );
         let vocabulary = type_vocabulary(&csvs);
