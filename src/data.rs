@@ -27,8 +27,6 @@ pub struct Csv {
     /// File name without `.csv`: the name the server uses to look a table up.
     pub stem: String,
     pub records: Vec<Record>,
-    /// The file as it is in the APK, for outputs that copy it.
-    pub raw: Vec<u8>,
 }
 
 impl Csv {
@@ -70,6 +68,8 @@ pub struct Inputs {
     /// Every parsed `assets/data/*.json`, keyed by file name. These are the
     /// client's own documents (AI farms and town), and they name data IDs.
     pub documents: BTreeMap<String, serde_json::Value>,
+    /// The bytes of the files that are copied unchanged, keyed by file name.
+    pub raw: BTreeMap<String, Vec<u8>>,
 
     /// Stems the structural rule accepted, sorted.
     pub tables: Vec<String>,
@@ -96,6 +96,7 @@ impl Inputs {
         let mut csvs = BTreeMap::new();
         let mut documents = BTreeMap::new();
         let mut hashes = BTreeMap::new();
+        let mut raw = BTreeMap::new();
         let total = entries.len();
         for (index, entry) in entries.iter().enumerate() {
             progress.entry(index + 1, total, entry);
@@ -111,7 +112,6 @@ impl Inputs {
                     Csv {
                         stem: stem.to_string(),
                         records,
-                        raw: bytes.clone(),
                     },
                 );
             } else if entry.ends_with(".json") {
@@ -127,6 +127,11 @@ impl Inputs {
                 continue;
             }
             hashes.insert(entry.clone(), sha256_hex(&bytes));
+            if let Some(name) = entry.strip_prefix(DATA_PREFIX)
+                && crate::dump::COPIED.iter().any(|(copied, _)| *copied == name)
+            {
+                raw.insert(name.to_string(), bytes);
+            }
         }
         progress.message(&format!("Read {total} assets/data entries"));
         ensure!(
@@ -167,6 +172,7 @@ impl Inputs {
             apk_sha256: apk.sha256().to_string(),
             csvs,
             documents,
+            raw,
             tables,
             excluded,
             hashes,
@@ -332,7 +338,6 @@ mod tests {
                 vec!["TileMap".into(), String::new()],
                 vec![String::new(), "t".into(), "e".into()],
             ],
-            raw: Vec::new(),
         };
         let table = Csv {
             stem: "fields".into(),
@@ -340,7 +345,6 @@ mod tests {
                 vec!["Name".into(), "Value".into()],
                 vec!["String".into(), "int".into()],
             ],
-            raw: Vec::new(),
         };
         let mut csvs = BTreeMap::new();
         csvs.insert("level_0".to_string(), document);
@@ -353,7 +357,6 @@ mod tests {
                     vec!["Name".into(), "Value".into()],
                     vec!["String".into(), "int".into()],
                 ],
-                raw: Vec::new(),
             },
         );
         let vocabulary = type_vocabulary(&csvs);

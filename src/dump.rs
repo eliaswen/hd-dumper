@@ -54,9 +54,11 @@ impl Plan {
             Ok(file) => files.push(file),
             Err(reason) => skipped.push(("home-greg.json".to_string(), format!("{reason:#}"))),
         }
-        match fishing(inputs) {
-            Ok(file) => files.push(file),
-            Err(reason) => skipped.push((FISHING.to_string(), format!("{reason:#}"))),
+        for (name, purpose) in COPIED {
+            match copied(inputs, name, purpose) {
+                Ok(file) => files.push(file),
+                Err(reason) => skipped.push((name.to_string(), format!("{reason:#}"))),
+            }
         }
         let (tables, table_stats) = replay_tables(inputs)?;
         files.push(tables);
@@ -199,26 +201,36 @@ fn greg_home(inputs: &Inputs) -> Result<File> {
     })
 }
 
-const FISHING: &str = "fishing_0.csv";
+/// Files of `assets/data` that are copied unchanged, with what each is for.
+/// The sectioned CSVs pass for data tables, but `replay-tables.json` drops
+/// their unnamed columns, and with them every position.
+pub const COPIED: [(&str, &str); 5] = [
+    ("fishing_0.csv", "fishing area layout"),
+    ("train_station_0.csv", "town layout"),
+    ("ai_town.json", "Greg's town"),
+    ("mapgame_board.json", "Valley board"),
+    ("mapgame_board_offline.json", "offline Valley board"),
+];
 
-/// `fishing_0.csv`: the fishing area's layout, copied unchanged. The server
-/// walks its sections for the positions of the fishing spots and buildings.
-fn fishing(inputs: &Inputs) -> Result<File> {
-    let csv = inputs
-        .csv("fishing_0")
-        .with_context(|| format!("APK has no assets/data/{FISHING}"))?;
-    for marker in ["Objects", "SpecialObjects"] {
-        ensure!(
-            csv.records
-                .iter()
-                .any(|record| record.first().is_some_and(|cell| cell == marker)),
-            "{FISHING} carries no '{marker}' section; refusing to guess at this build"
-        );
+fn copied(inputs: &Inputs, name: &str, purpose: &str) -> Result<File> {
+    let bytes = inputs
+        .raw
+        .get(name)
+        .with_context(|| format!("APK has no assets/data/{name}"))?;
+    if let Some(csv) = name.strip_suffix(".csv").and_then(|stem| inputs.csv(stem)) {
+        for marker in ["Objects", "SpecialObjects"] {
+            ensure!(
+                csv.records
+                    .iter()
+                    .any(|record| record.first().is_some_and(|cell| cell == marker)),
+                "{name} carries no '{marker}' section; refusing to guess at this build"
+            );
+        }
     }
     Ok(File {
-        path: FISHING.into(),
-        bytes: csv.raw.clone(),
-        note: format!("{} records, unchanged", csv.records.len()),
+        path: name.into(),
+        bytes: bytes.clone(),
+        note: format!("{purpose}, unchanged"),
     })
 }
 
