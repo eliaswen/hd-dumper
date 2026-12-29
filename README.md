@@ -103,7 +103,7 @@ The original assets are only exported when the option is supplied.
 
 ## What it writes
 
-Fourteen files: every one the server reads, plus `sources.json`.
+Fifteen files: every one the server reads, plus `sources.json`.
 
 | File | Derived from |
 | --- | --- |
@@ -118,6 +118,7 @@ Fourteen files: every one the server reads, plus `sources.json`.
 | `money-ids.json` | every named row of `money.csv`, as `name -> data-type * 100000 + row`. The data type is derived from the APK: IDs in the client's own shipped documents (`assets/data/ai.json`, `ai_town.json`, `open_graph_objects.csv`) that name a `money.csv` row share its prefix, and one prefix has to win outright. |
 | `order-resources.json` | the order generator's table: rows and their `OrderValue`/`OrderPrice`/`OrderExp`/`UnlockLevel` come from the CSVs, in the walk order and with the empty unlock levels the spec supplies. |
 | `home-greg.json` | Greg's AI farm: `assets/data/ai.json` unchanged as blob `c`, with empty `a` and `b`, the layout the server's `home-greg.json` reader expects. |
+| `fishing_0.csv` | the fishing area's layout: `assets/data/fishing_0.csv`, unchanged. The server needs it for a player's first visit to the lake. |
 | `command-schema.json`, `command-evidence.json` | ships with the tool; see below. |
 | `sources.json` | provenance: the APK's SHA-256, the SHA-256 of every input entry, the spec and registry it used, and the SHA-256 of every file written. The server ignores this file. |
 
