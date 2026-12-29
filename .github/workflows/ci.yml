@@ -398,11 +398,54 @@ jobs:
           done < <(git log --reverse --pretty=tformat:'%H%x09%s' "$range") \
             >> release-notes.md
 
+      # Puts the release commit's own summary above the commit list, if it has
+      # one: everything after a "Summary:" line in the message body, without
+      # sign-off and co-author lines. For example:
+      #
+      #   Release 1.2.3
+      #
+      #   Summary:
+      #   - Added ARMv7 support.
+      #   - Fixed the level table.
+      #
+      # "## Summary" works too, but git's editor drops lines starting with "#".
+      - name: Use summary from release commit
+        id: commit_summary
+        shell: bash
+        run: |
+          git log -1 --pretty=%b \
+            | perl -0777 -ne '
+                s/\r//g;
+                if (/^(?:#+[ \t]*summary:?|summary:)[ \t]*$(.*)/ims) {
+                  my $text = $1;
+                  $text =~ s/^(?:co-authored-by|signed-off-by):.*\n?//gim;
+                  $text =~ s/^\s*\n//;
+                  $text =~ s/\s+\z//;
+                  print "$text\n" if length $text;
+                }' > "$RUNNER_TEMP/commit-summary.md"
+
+          if [[ ! -s "$RUNNER_TEMP/commit-summary.md" ]]; then
+            echo "The release commit has no summary section."
+            exit 0
+          fi
+
+          {
+            echo "## Summary"
+            echo
+            cat "$RUNNER_TEMP/commit-summary.md"
+            echo
+            cat release-notes.md
+          } > "$RUNNER_TEMP/notes.md"
+          mv "$RUNNER_TEMP/notes.md" release-notes.md
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
       # Puts a summary above the commit list, written by a model on the
-      # self-hosted LiteLLM proxy (OpenAI-compatible). Skipped when the
-      # AI_API_KEY secret or the AI_MODEL variable is unset. If the call fails,
-      # the release still goes out with the plain commit list.
+      # self-hosted LiteLLM proxy (OpenAI-compatible). Skipped when the release
+      # commit has a summary, or when the AI_API_KEY secret or the AI_MODEL
+      # variable is unset. If the call fails, the release still goes out with
+      # the plain commit list.
       - name: Summarize release with AI
+        if: steps.commit_summary.outputs.found != 'true'
         continue-on-error: true
         env:
           AI_API_URL: ${{ vars.AI_API_URL || 'https://api.ewenlau.net' }}
